@@ -1,0 +1,93 @@
+version: "3.9"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  ML Dashboard — Production Docker Stack
+#  ├─ db       : PostgreSQL 16 + pgvector (port 5432)
+#  ├─ backend  : FastAPI              (port 8000)
+#  └─ frontend : Streamlit            (port 8501)
+#
+#  Quick start:
+#    1. (Optional) Copy config/.env to .env and customise
+#    2. docker compose up -d
+#    3. Open http://localhost:8501
+# ═══════════════════════════════════════════════════════════════════════════════
+
+services:
+
+  # ─── Database ─────────────────────────────────────────────────────────────
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Bik@ner123}
+      POSTGRES_DB: ml_dashboard
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ─── Backend (FastAPI) ────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    env_file:
+      - config/.env
+    environment:
+      # Override DATABASE_URL to use the Docker service name "db" instead of localhost
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD_URL:-Bik%40ner123}@db:5432/ml_dashboard
+      # The API_BASE_URL for the backend's own use (if any)
+      API_BASE_URL: http://backend:8000
+    volumes:
+      # Persist uploaded datasets and trained model artifacts
+      - uploads:/app/data/uploads
+      - artifacts:/app/artifacts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ─── Frontend (Streamlit) ─────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    environment:
+      # Connect to the backend via Docker's internal network
+      API_BASE_URL: http://backend:8000
+    volumes:
+      # Read-only access for dataset previews and predictions
+      - uploads:/app/data/uploads:ro
+      - artifacts:/app/artifacts:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+
+# ─── Persistent Volumes ─────────────────────────────────────────────────────
+volumes:
+  pgdata:
+  uploads:
+  artifacts:

@@ -18,7 +18,7 @@ _dotenv_path = Path(__file__).resolve().parent.parent / "config" / ".env"
 if not _dotenv_path.exists():
     # Fallback: try root .env (for backward compatibility)
     _dotenv_path = Path(__file__).resolve().parent.parent / ".env"
-load_dotenv(dotenv_path=_dotenv_path, override=True)
+load_dotenv(dotenv_path=_dotenv_path)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:

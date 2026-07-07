@@ -1,0 +1,40 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Environment files (secrets — not needed inside the image)
+.env
+config/.env
+*.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Data & artifacts (mounted as volumes at runtime)
+data/processed/
+notebooks/
+.opencode/
+
+# Docker files themselves (don't need these inside the image)
+docker-compose.yml
+Dockerfile.backend
+Dockerfile.frontend
+.dockerignore
+README.md
